@@ -1,0 +1,152 @@
+# Build prebuilt binaries for a version tag and attach them to a draft release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  # A dry run: builds, tests and packages exactly as a tag would, and keeps the
+  # archives as workflow artifacts, but creates no release. Run it before
+  # tagging to find out whether the release would work.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Two binaries, not one per CI cell. Linux x86_64 and macOS arm64 are what
+    # the hosted runners are; an Intel Mac or an ARM Linux build would need a
+    # runner or a cross-compiler of its own, and nobody has asked for either.
+    #
+    # No native Windows: the terminal, audio and image code is POSIX (termios,
+    # ioctl, fork/exec, dirent), so on Windows FlashTerm runs under WSL, where
+    # the Linux binary works as it is.
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # Fully static, against glibc. A dynamic build from ubuntu-latest asks
+          # for that runner's glibc and will not start on an older distro; the
+          # static one runs on any x86_64 Linux. glibc warns when a static
+          # program calls getpwnam or getaddrinfo, and FlashTerm calls neither,
+          # which -Werror holds to.
+          - os: ubuntu-latest
+            platform: linux-x86_64
+            cxx: g++
+            cxxflags: -std=c++17 -O2 -Wall -Wextra -Werror -static
+
+          # macOS cannot link libc or libc++ statically, and has no need to:
+          # both ship with every macOS. The deployment target is what decides
+          # the oldest macOS the binary starts on.
+          - os: macos-latest
+            platform: macos-arm64
+            cxx: clang++
+            cxxflags: -std=c++17 -O2 -Wall -Wextra -Werror
+
+    runs-on: ${{ matrix.os }}
+
+    # Same reason as in ci.yml: the test and golden targets have to be built
+    # with the same flags as the objects they link against.
+    env:
+      CXX: ${{ matrix.cxx }}
+      CXXFLAGS: ${{ matrix.cxxflags }}
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The binary reports kVersion, so a tag that disagrees with it would ship
+      # a FlashTerm that prints the wrong version. Stop before building.
+      - name: Check the tag matches the version
+        id: version
+        run: |
+          version=$(sed -n 's/.*kVersion\[\] = "\(.*\)";.*/\1/p' src/cli.h)
+          if [ -z "$version" ]; then
+            echo "::error::Could not read kVersion from src/cli.h"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match kVersion $version in src/cli.h"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Show compiler version
+        run: ${{ matrix.cxx }} --version
+
+      - name: Build
+        run: make
+
+      # The tests run against the very objects and binary that get shipped, so
+      # a failure here means nothing is uploaded and no release is made.
+      - name: Run tests
+        run: make test
+
+      - name: Run golden end-to-end tests
+        run: make golden
+
+      - name: Check the binary is what it claims to be
+        run: |
+          file FlashTerm
+          case "${{ matrix.platform }}" in
+            linux-x86_64)
+              file FlashTerm | grep -q 'x86-64'
+              file FlashTerm | grep -q 'statically linked' ;;
+            macos-arm64)
+              file FlashTerm | grep -q 'arm64' ;;
+          esac
+          ./FlashTerm --version | grep -qx "FlashTerm ${{ steps.version.outputs.version }}"
+          ./FlashTerm --help > /dev/null
+
+      # An archive rather than a bare binary: a browser download drops the
+      # executable bit, and a tarball keeps it. LICENSE goes along because the
+      # MIT licence asks for it to travel with copies.
+      #
+      # No version in the name, so the README can link to
+      # releases/latest/download/<name> and never go stale.
+      - name: Package
+        id: package
+        run: |
+          name="flashterm-${{ matrix.platform }}"
+          mkdir "$name"
+          strip FlashTerm
+          cp FlashTerm LICENSE README.md CHANGELOG.md "$name/"
+          tar -czf "$name.tar.gz" "$name"
+          echo "archive=$name.tar.gz" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.platform }}
+          path: ${{ steps.package.outputs.archive }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Write checksums
+        working-directory: dist
+        run: |
+          sha256sum *.tar.gz > checksums.txt
+          cat checksums.txt
+
+      # A draft, so the assets can be looked at -- and the notes written --
+      # before anyone else sees the release. Publishing is a click on GitHub.
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --verify-tag \
+            --title "FlashTerm ${GITHUB_REF_NAME#v}" \
+            --notes "See [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md) for what changed."

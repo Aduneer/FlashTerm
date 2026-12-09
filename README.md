@@ -12,6 +12,38 @@ FlashTerm is a terminal flashcard app that makes you type the answer. No multipl
 
 ## Quick Start
 
+### Prebuilt binaries
+
+Each [release](https://github.com/Aduneer/FlashTerm/releases) has a ready-built
+`FlashTerm` for Linux (x86_64) and macOS (Apple Silicon), plus a
+`checksums.txt` to check the download against. Pick your platform, then:
+
+```bash
+platform=linux-x86_64        # or macos-arm64
+base=https://github.com/Aduneer/FlashTerm/releases/latest/download
+curl -LO "$base/flashterm-$platform.tar.gz"
+curl -LO "$base/checksums.txt"
+grep "flashterm-$platform.tar.gz" checksums.txt | shasum -a 256 -c
+tar -xzf "flashterm-$platform.tar.gz"
+cd "flashterm-$platform"
+./FlashTerm
+```
+
+`shasum` should print `OK`; if it does not, don't run the binary. The Linux
+build is statically linked, so it runs on any x86_64 distro without installing
+anything. On Windows, use it inside [WSL](https://learn.microsoft.com/windows/wsl/):
+FlashTerm talks to the terminal the POSIX way, so there is no native Windows
+build. On an Intel Mac, build from source.
+
+The binaries are not code-signed. If you download the macOS one through a
+browser rather than `curl`, macOS will refuse to open it the first time; clear
+the quarantine flag with `xattr -d com.apple.quarantine FlashTerm`.
+
+To run it from anywhere, copy `FlashTerm` somewhere on your `PATH`, e.g.
+`install -m 755 FlashTerm ~/.local/bin/`.
+
+### Building from source
+
 Needs a C++17 compiler (`g++` or `clang++`) and `make`. Linux and macOS are
 both built and tested on every change; anything else POSIX will very likely
 work, since nothing outside the standard library is used that POSIX does not

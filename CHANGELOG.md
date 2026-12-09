@@ -3,7 +3,12 @@
 Notable changes per release. Dates are the release date; the PR numbers link the
 detail, which is where the reasoning lives.
 
-## Unreleased
+## 0.4.0 — 2026-12-09
+
+Cards that are a sentence with a hole in it, a calendar of when you actually
+studied, and — for the first time — a FlashTerm you can download instead of
+build. Cloze deletion is the reason to upgrade; every existing deck loads and
+is written back unchanged.
 
 ### Added
 
@@ -11,7 +16,7 @@ detail, which is where the reasoning lives.
   reviews by local day, with Monday–Sunday rows and five shading levels that
   also work without colour. Undone answers are excluded, future days stay
   blank, and narrower terminals show fewer weeks. The calendar also appears
-  when there is no review history yet.
+  when there is no review history yet. (#30)
 
 - **Cloze deletion.** Wrap a word in `{{braces}}` and the card becomes a
   sentence with a hole in it:
@@ -65,6 +70,12 @@ detail, which is where the reasoning lives.
 - **A golden case for the in-app help screen.** `h` from the main menu had no
   end-to-end coverage at all — the existing `help` case is `--help`, which is a
   different screen printed by different code. (#29)
+
+- **Prebuilt binaries.** Each release now carries a statically linked Linux
+  x86_64 build and a macOS Apple Silicon build, with a `checksums.txt` to check
+  them against, built and tested by the same suite as every change. There is
+  no native Windows build — the terminal code is POSIX — but the Linux one runs
+  under WSL. Building from source works exactly as before. (#31)
 
 ## 0.3.2 — 2026-08-23
 

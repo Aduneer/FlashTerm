@@ -14,13 +14,17 @@
 Output demo/demo.gif
 
 Set Shell "bash"
-# 900x795 at FontSize 16 fits the statistics dashboard, which is the tallest
-# screen at 32 lines. Anything shorter clips its title off the top.
+# 900x980 at FontSize 16 fits the statistics dashboard, which is the tallest
+# screen at 46 lines. Anything shorter clips its title off the top.
 #
 # Re-measure whenever a line is added to that screen: it has already grown
-# twice, once for the log's "Reviewed Today" and "Current Streak", and once
-# for the key legend that replaced its "press any key" line. A row is roughly
-# 23.5px at this font size, which is what to add per new line.
+# three times, once for the log's "Reviewed Today" and "Current Streak", once
+# for the key legend that replaced its "press any key" line, and once by 13
+# lines for the Review Activity heatmap. A row is 20px at this font size in
+# vhs 2.0 (it was roughly 23.5px in 0.11), which is what to add per new line.
+#
+# The quick way to measure: copy this tape, set a generous Height, and put a
+# `Screenshot "dashboard.png"` after the dashboard's Sleep.
 #
 # The card frame is now a second thing worth measuring: "el árbol" carries a
 # picture, which adds its rows plus one to the frame. It still comes in under
@@ -42,7 +46,7 @@ Set Shell "bash"
 # progress bars and the sheer volume of distinct text, not the frame count.
 Set FontSize 16
 Set Width 900
-Set Height 795
+Set Height 980
 Set Padding 20
 Set Theme "Dracula"
 Set TypingSpeed 75ms

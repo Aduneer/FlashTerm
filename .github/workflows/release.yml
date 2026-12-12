@@ -100,7 +100,9 @@ jobs:
 
       # An archive rather than a bare binary: a browser download drops the
       # executable bit, and a tarball keeps it. LICENSE goes along because the
-      # MIT licence asks for it to travel with copies.
+      # MIT licence asks for it to travel with copies. examples/ goes along so a
+      # first download has decks to try straight away (colores.csv needs
+      # examples/images beside it, so the whole folder is copied).
       #
       # No version in the name, so the README can link to
       # releases/latest/download/<name> and never go stale.
@@ -111,7 +113,9 @@ jobs:
           mkdir "$name"
           strip FlashTerm
           cp FlashTerm LICENSE README.md CHANGELOG.md "$name/"
+          cp -R examples "$name/"
           tar -czf "$name.tar.gz" "$name"
+          tar -tzf "$name.tar.gz" | grep -q "^$name/examples/spanish.csv$"
           echo "archive=$name.tar.gz" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
